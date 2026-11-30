@@ -68,12 +68,12 @@ describe("release workflow", () => {
     expect(packageJob).not.toContain("id-token: write");
     expect(workflow.match(/id-token: write/g)).toHaveLength(1);
     expect(publishJob).toContain("needs: package");
-    expect(publishJob).toContain("actions/setup-node@v5");
+    expect(publishJob).toMatch(/actions\/setup-node@[a-f0-9]{40} # v5\b/);
     expect(publishJob).toContain('node-version: "24"');
     expect(publishJob).toContain("registry-url: https://registry.npmjs.org");
     expect(publishJob).toContain("package-manager-cache: false");
     expect(publishJob).not.toContain("npm install --global npm@");
-    expect(publishJob).toContain("actions/download-artifact@v8");
+    expect(publishJob).toMatch(/actions\/download-artifact@[a-f0-9]{40} # v8\b/);
     expect(publishJob).toContain("name: borealis-cli-npm-package");
     expect(publishJob).not.toMatch(
       /actions\/checkout|pnpm|npm (?:install|version|pack)|npm run/,
