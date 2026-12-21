@@ -12,6 +12,16 @@ const commands = [
   ["vm inspect", "sandbox get", "Show a VM's state, image, and resources"],
   ["vm start", "sandbox start", "Start a stopped VM"],
   ["vm stop", "sandbox stop", "Stop a running VM"],
+  [
+    "vm runtime status",
+    "logical-machine get",
+    "Show the execution state and current version of a Cloud VM",
+  ],
+  [
+    "vm stop-retained",
+    "logical-machine stop retained",
+    "Block wake for a Cloud VM after hibernation or demotion",
+  ],
   ["vm pause", "sandbox pause", "Pause a VM on the standalone supervisor"],
   ["vm resume", "sandbox resume", "Resume a paused VM"],
   [
@@ -390,6 +400,7 @@ export const commandGroups: Readonly<Record<string, string>> = {
   "vm network": "Manage a Cloud VM's network settings",
   "vm operation": "Track Cloud VM operations",
   "vm port": "Access a service running in a VM",
+  "vm runtime": "Inspect a Cloud VM's execution state and version",
   "vm session": "Manage interactive terminal sessions",
   "vm snapshot": "Manage VM snapshots",
   "vm workspace": "Import and export VM workspace files",

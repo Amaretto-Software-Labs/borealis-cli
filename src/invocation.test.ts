@@ -43,6 +43,10 @@ describe("request preparation", () => {
       if (candidate.operationId === "managed_service.stop") {
         args[1] = "e8a5c14c-57d4-4bf0-8307-aea8bd50272c";
       }
+      if (candidate.operationId === "logical_machine.stop.retained") {
+        args[0] = "a535812b-3c64-4888-824c-928530ad9e21";
+        args.push("--expected-version", "42");
+      }
       const request = await prepareRequest(candidate, args);
       expect(request.path).toMatch(/^\/api\/v1\//);
       expect(request.path).not.toContain("{");

@@ -38,9 +38,9 @@ const runtime = JSON.parse(
 );
 const all = [...operations, ...runtime];
 if (
-  runtime.length !== 65 ||
-  new Set(all.map((item) => item.operationId)).size !== 156 ||
-  new Set(commandNames(all)).size !== 156 ||
+  runtime.length !== 66 ||
+  new Set(all.map((item) => item.operationId)).size !== 157 ||
+  new Set(commandNames(all)).size !== 157 ||
   runtime.some(
     (item) =>
       !/^(logical_machine|runtime_template|vnet|vnet_attachment|network_service|vm_network_configuration|private_network|managed_service|background_lease)\./.test(
@@ -51,8 +51,8 @@ if (
   )
 )
   throw new Error(
-    "The committed conditional catalog must contain exactly 65 unique organization-scoped Runtime v2 operations without colliding with public commands.",
+    "The committed conditional catalog must contain exactly 66 unique organization-scoped Runtime v2 operations without colliding with public commands.",
   );
 process.stdout.write(
-  "Verified 65 conditional operations and 156 unique public commands.\n",
+  "Verified 66 conditional operations and 157 unique public commands.\n",
 );

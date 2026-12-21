@@ -380,6 +380,26 @@ Apache-2.0. See [LICENSE](LICENSE).
 
 ## VM operations and image readiness
 
+### Stop a saved Cloud VM
+
+After hibernating a VM or demoting it to a durable checkpoint, read its
+current `version` and use it to block new connections. The service checks the
+saved state and refuses the stop if the version changed or work is pending.
+Local hibernation requires the original host and disk to remain available.
+
+```bash
+borealis --profile cloud --json vm runtime status VM_ID
+borealis --profile cloud vm stop-retained VM_ID --expected-version VERSION --idempotency-key REQUEST_UUID
+borealis --profile cloud vm operation status VM_ID REQUEST_UUID
+```
+
+Keep the version and request UUID together. If the reply is interrupted,
+check the original operation for `stop_retained` and `Committed` before retrying.
+Use `vm start` to reopen the saved VM. An administrative `vm stop` can discard
+uncheckpointed changes on a VM with checkpointing disabled.
+
+### Monitor operations and images
+
 Accepted operations and completed operations are distinct. Use `--wait` or
 `borealis operation wait OPERATION_ID` for a standalone operation; reconnect
 with its original identifier after an interruption. Keep the original

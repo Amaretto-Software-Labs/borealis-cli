@@ -24,6 +24,7 @@ const valueOptions = [
   "display-name",
   "entitlement",
   "expected-generation",
+  "expected-version",
   "env",
   "external-id",
   "host",
@@ -124,6 +125,7 @@ const operationOptions: Readonly<
   "sandbox.start": ["idempotency-key", "wait", "timeout"],
   "sandbox.resume": ["idempotency-key", "wait", "timeout"],
   "sandbox.stop": ["idempotency-key", "wait", "timeout"],
+  "logical_machine.stop.retained": ["expected-version"],
   "sandbox.delete": ["idempotency-key", "wait", "timeout"],
   "sandbox.pause": ["wait", "timeout"],
   "operation.get": ["timeout"],
@@ -262,6 +264,7 @@ const optionDescriptions: Readonly<Record<string, string>> = {
   architecture: "VM architecture (x86_64 or aarch64)",
   body: "Supply an advanced request as JSON",
   context: "Directory containing the Dockerfile and build context",
+  "expected-version": "Observed VM version from 'borealis vm runtime status'",
   image:
     "OCI image reference. VM creation from OCI is available on standalone hosts.",
   "memory-mib": "Guest memory in MiB",

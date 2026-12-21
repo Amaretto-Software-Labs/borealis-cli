@@ -360,6 +360,21 @@
     "requiresPreflight": false
   },
   {
+    "operationId": "logical_machine.stop.retained",
+    "method": "POST",
+    "path": "/api/v1/sandboxes/{sandboxId}/runtime/stop-retained",
+    "scope": "borealis.sandboxes.write",
+    "risk": "write",
+    "clientMethod": "StopRetainedLogicalMachineAsync",
+    "command": "logical-machine stop retained",
+    "mcpName": "logical_machine_stop_retained",
+    "ownership": "organization",
+    "idempotency": "idempotency-key",
+    "retry": "never-after-dispatch",
+    "paging": "none",
+    "requiresPreflight": false
+  },
+  {
     "operationId": "logical_machine.turn.activity.recover",
     "method": "POST",
     "path": "/api/v1/sandboxes/{sandboxId}/runtime/turns/{turnId}/recover-activity",
