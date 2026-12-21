@@ -105,11 +105,11 @@ operations.sort((left, right) =>
   left.operationId.localeCompare(right.operationId, "en"),
 );
 if (
-  operations.length !== 65 ||
-  new Set(operations.map((operation) => operation.operationId)).size !== 65
+  operations.length !== 66 ||
+  new Set(operations.map((operation) => operation.operationId)).size !== 66
 )
   throw new Error(
-    `Expected 65 conditional non-stream Runtime v2 operations, found ${operations.length}; review catalog changes before import.`,
+    `Expected 66 conditional non-stream Runtime v2 operations, found ${operations.length}; review catalog changes before import.`,
   );
 const sdkDirectory = resolve(sourceRoot, "backend/Borealis.Client");
 const sdkSource = (
@@ -137,6 +137,6 @@ if (process.argv.includes("--check")) {
       "Runtime v2 catalog drift; run pnpm parity:runtime:update.",
     );
   process.stdout.write(
-    "Verified 65 conditional Runtime v2 catalog operations.\n",
+    "Verified 66 conditional Runtime v2 catalog operations.\n",
   );
 } else await writeFile(destination, JSON.stringify(operations, null, 2) + "\n");

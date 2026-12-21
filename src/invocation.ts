@@ -31,6 +31,7 @@ const valueOptions = new Set([
   "--display-name",
   "--entitlement",
   "--expected-generation",
+  "--expected-version",
   "--env",
   "--external-id",
   "--host",
@@ -125,6 +126,7 @@ const repeated = new Set([
 ]);
 const numericOptions = new Set([
   "expectedGeneration",
+  "expectedVersion",
   "cols",
   "containerPort",
   "cpu",
@@ -314,6 +316,8 @@ export async function prepareRequest(
       wait = raw === "true";
     } else if (!["yes", "json", "wait", "includeSecret"].includes(key)) {
       if (isTemplateConvenienceKey(operation, key)) templateConvenience = true;
+      if (key === "expectedVersion" && !/^\d+$/.test(raw))
+        throw new Error("--expected-version requires a positive integer.");
       const value = numericOptions.has(key)
         ? Number(raw)
         : booleanOptionKeys.has(key)
@@ -775,10 +779,22 @@ export async function prepareRequest(
     delete body.requestId;
   const runtimeOperation =
     !standalone && conditionalOperationIds.has(operation.operationId);
+  const retainedStop =
+    operation.operationId === "logical_machine.stop.retained";
+  if (retainedStop) {
+    if (!isGuid(targets.sandboxId)) throw new Error("Specify a valid VM ID.");
+    if (
+      !Number.isSafeInteger(body?.expectedVersion) ||
+      Number(body?.expectedVersion) < 1
+    )
+      throw new Error(
+        "Use --expected-version with the positive integer from 'borealis vm runtime status'.",
+      );
+  }
   if (
     runtimeOperation &&
     operation.idempotency === "idempotency-key" &&
-    ((!publicCommand && !explicit) ||
+    (((!publicCommand || retainedStop) && !explicit) ||
       (explicit !== undefined && !isGuid(explicit)))
   )
     throw new Error(

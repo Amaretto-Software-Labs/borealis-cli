@@ -1591,9 +1591,18 @@ function validateRuntimeResult(
         "logical_machine.wake",
         "logical_machine.start",
         "logical_machine.hibernate",
+        "logical_machine.stop.retained",
         "runtime_template.activate",
       ].includes(operation.operationId) &&
       !sameGuid(data.requestId, request.idempotencyKey)
+    )
+      fail();
+    if (
+      operation.operationId === "logical_machine.stop.retained" &&
+      (!isGuid(data.operationId) ||
+        data.kind !== "stop_retained" ||
+        data.state !== "Committed" ||
+        data.failureCode != null)
     )
       fail();
     if (
