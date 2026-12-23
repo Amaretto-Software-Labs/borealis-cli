@@ -332,6 +332,28 @@ result is still written to stdout.
 command mappings and representative request fields against a sibling checkout
 of the supervisor.
 
+## Cloud compute sessions
+
+Open a session with a stable request UUID and the resource specification for
+your published image. Keep the UUID and the original body for retries. Use
+the returned `sessionId` for subsequent operations.
+
+```bash
+borealis --profile cloud --json session open --idempotency-key REQUEST_UUID --body "$(cat session.json)"
+borealis --profile cloud --json session inspect SESSION_ID
+borealis --profile cloud --json session retention SESSION_ID --idempotency-key NEW_UUID --body '{"expectedRevision":1,"retentionHours":168}'
+```
+
+Set `retentionHours` to an integer from 1 to 87600 or to `null` for
+persistent storage. Use the current `policyRevision` as `expectedRevision`
+when changing the policy. Inspecting a session leaves its deadline unchanged.
+
+A `fresh` session has a new filesystem. Initialize it once. A `ready`
+session retains its files across requests. If the service reports
+`unavailable`, `lost`, `expiring`, `expired` or `released`, check the
+existing session before starting new work. Opening a separate session
+creates a separate filesystem.
+
 ## Shell completion
 
 ```bash

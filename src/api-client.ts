@@ -1429,6 +1429,43 @@ function validateRuntimeResult(
       : fail();
   const check = (item: unknown): Record<string, unknown> => {
     const data = record(item);
+    if (operation.operationId.startsWith("session.")) {
+      const sessionId = request.path.match(/\/sessions\/([^/]+)/)?.[1];
+      if (
+        !isGuid(data.sessionId) ||
+        (sessionId && !sameGuid(data.sessionId, sessionId)) ||
+        (operation.method === "POST" &&
+          !sameGuid(data.requestId, request.idempotencyKey)) ||
+        !Number.isSafeInteger(data.policyRevision) ||
+        (data.policyRevision === 0 &&
+          (operation.method === "POST" || data.status === "fresh")) ||
+        (data.retentionHours != null &&
+          (!Number.isSafeInteger(data.retentionHours) ||
+            Number(data.retentionHours) < 1 ||
+            Number(data.retentionHours) > 87600)) ||
+        (data.retentionHours != null) !== (data.expiresAt != null) ||
+        (data.expiresAt != null &&
+          (typeof data.expiresAt !== "string" ||
+            !Number.isFinite(Date.parse(data.expiresAt)))) ||
+        (data.status === "expired") !== (data.expiredAt != null) ||
+        (data.expiredAt != null &&
+          (typeof data.expiredAt !== "string" ||
+            !Number.isFinite(Date.parse(data.expiredAt)))) ||
+        typeof data.status !== "string" ||
+        Number(data.policyRevision) < 0 ||
+        ![
+          "ready",
+          "fresh",
+          "unavailable",
+          "lost",
+          "released",
+          "expiring",
+          "expired",
+        ].includes(String(data.status))
+      )
+        fail();
+      return data;
+    }
     if (operation.operationId.startsWith("managed_service.")) {
       if (
         !isGuid(data.vmId) ||

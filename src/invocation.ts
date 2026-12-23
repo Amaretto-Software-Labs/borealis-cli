@@ -779,6 +779,33 @@ export async function prepareRequest(
     delete body.requestId;
   const runtimeOperation =
     !standalone && conditionalOperationIds.has(operation.operationId);
+  const session = operation.operationId.startsWith("session.");
+  if (
+    session &&
+    operation.operationId !== "session.open" &&
+    !isGuid(targets.sessionId)
+  )
+    throw new Error("Specify a valid session ID.");
+  if (session && operation.method === "POST") {
+    const hours = body?.retentionHours;
+    if (
+      hours !== null &&
+      (!Number.isSafeInteger(hours) ||
+        Number(hours) < 1 ||
+        Number(hours) > 87600)
+    )
+      throw new Error(
+        "Set retentionHours to 1 through 87600 or null for persistent storage.",
+      );
+    if (
+      operation.operationId === "session.retention" &&
+      (!Number.isSafeInteger(body?.expectedRevision) ||
+        Number(body?.expectedRevision) < 0)
+    )
+      throw new Error(
+        "Use the policyRevision from 'borealis session inspect' as expectedRevision.",
+      );
+  }
   const retainedStop =
     operation.operationId === "logical_machine.stop.retained";
   if (retainedStop) {
@@ -794,7 +821,7 @@ export async function prepareRequest(
   if (
     runtimeOperation &&
     operation.idempotency === "idempotency-key" &&
-    (((!publicCommand || retainedStop) && !explicit) ||
+    (((!publicCommand || retainedStop || session) && !explicit) ||
       (explicit !== undefined && !isGuid(explicit)))
   )
     throw new Error(
