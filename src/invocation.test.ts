@@ -30,6 +30,12 @@ describe("request preparation", () => {
         candidate.idempotency === "idempotency-key"
       )
         args.push("--idempotency-key", "e8a5c14c-57d4-4bf0-8307-aea8bd50272c");
+      if (candidate.operationId.startsWith("session.")) {
+        if (candidate.operationId !== "session.open")
+          args[0] = "a535812b-3c64-4888-824c-928530ad9e21";
+        if (candidate.method === "POST")
+          args.push("--body", '{"expectedRevision":1,"retentionHours":24}');
+      }
       if (candidate.operationId === "logical_machine.turn.complete")
         args.push(
           "--body",

@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { operations, resolveOperation } from "./catalog.js";
 
 describe("public operation catalog", () => {
-  it("contains 91 base and 66 conditional Runtime v2 operations", () => {
-    expect(operations).toHaveLength(157);
+  it("contains 91 base and 69 conditional Runtime v2 operations", () => {
+    expect(operations).toHaveLength(160);
     expect(
       operations.some((operation) =>
         operation.operationId.startsWith("admin."),
@@ -11,12 +11,12 @@ describe("public operation catalog", () => {
     ).toBe(false);
     expect(
       new Set(operations.map((operation) => operation.operationId)).size,
-    ).toBe(157);
+    ).toBe(160);
     const commands = operations.flatMap(({ command }) =>
       command ? command.split(" / ") : [],
     );
     expect(new Set(commands).size).toBe(commands.length);
-    expect(commands).toHaveLength(157);
+    expect(commands).toHaveLength(160);
   });
 
   it("exposes explicit image staging as a retryable preparation operation", () => {
@@ -79,7 +79,7 @@ describe("public operation catalog", () => {
       operations.filter(
         (operation) => operation.idempotency === "idempotency-key",
       ),
-    ).toHaveLength(49);
+    ).toHaveLength(51);
     expect(
       operations.filter((operation) => operation.paging === "page"),
     ).toHaveLength(11);

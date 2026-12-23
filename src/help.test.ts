@@ -41,6 +41,7 @@ describe("rendered CLI help", () => {
         "network",
         "operation",
         "profile",
+        "session",
         "status",
         "supervisor",
         "tunnel",
