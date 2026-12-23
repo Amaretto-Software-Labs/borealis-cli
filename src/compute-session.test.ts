@@ -28,7 +28,7 @@ const session = {
   retentionHours: 168,
 };
 
-function provider(operation: string, value: unknown) {
+function provider(operation: string, value: unknown, status = 200) {
   vi.stubEnv("BOREALIS_ACCESS_TOKEN", "test-token");
   const stdout = vi
     .spyOn(process.stdout, "write")
@@ -39,7 +39,7 @@ function provider(operation: string, value: unknown) {
     .mockResolvedValueOnce(
       Response.json({ enabled: true, operations: [operation] }),
     )
-    .mockResolvedValueOnce(Response.json(value));
+    .mockResolvedValueOnce(Response.json(value, { status }));
   vi.stubGlobal("fetch", fetcher);
   return {
     fetcher,
@@ -77,15 +77,75 @@ describe("Cloud compute sessions", () => {
     expect(JSON.parse(options.body)).toEqual(spec);
     expect(JSON.parse(output())).toMatchObject({ sessionId, status: "fresh" });
   });
-  it("inspects by session ID without issuing a mutation", async () => {
-    const { fetcher } = provider("session.get", session);
-    expect(await run([...command, "inspect", sessionId])).toBe(0);
-    const [url, options] = fetcher.mock.calls[1]!;
-    expect(String(url)).toBe(
-      "https://api.example/api/v1/sessions/" + sessionId,
-    );
-    expect(options.method).toBe("GET");
+  const open = () =>
+    run([
+      ...command,
+      "open",
+      "--body",
+      JSON.stringify(spec),
+      "--idempotency-key",
+      key,
+    ]);
+  const pending = { ...session, status: "preparing", requestId: key };
+  const fresh = { ...pending, status: "fresh" };
+
+  it("keeps the original request until the session is ready", async () => {
+    const { fetcher, output } = provider("session.open", pending, 202);
+    fetcher
+      .mockResolvedValueOnce(Response.json(pending, { status: 202 }))
+      .mockResolvedValueOnce(Response.json(fresh));
+    expect(await open()).toBe(0);
+    expect(fetcher).toHaveBeenCalledTimes(4);
+    for (const [url, options] of fetcher.mock.calls.slice(1)) {
+      expect(String(url)).toBe("https://api.example/api/v1/sessions");
+      expect(options.method).toBe("POST");
+      expect(new Headers(options.headers).get("idempotency-key")).toBe(key);
+      expect(JSON.parse(options.body)).toEqual(spec);
+    }
+    expect(JSON.parse(output())).toEqual(fresh);
   });
+
+  it.each([
+    [202, { ...pending, requestId: sessionId }],
+    [202, { ...pending, policyRevision: 0 }],
+    [202, { ...pending, lastActivityAt: "2026-10-24T00:00:00Z" }],
+    [202, fresh],
+    [200, pending],
+  ] as const)(
+    "rejects an invalid session status or binding (%s) before continuing",
+    async (status, value) => {
+      const { fetcher } = provider("session.open", value, status);
+      expect(await open()).not.toBe(0);
+      expect(fetcher).toHaveBeenCalledTimes(2);
+    },
+  );
+
+  it("does not repeat a request after an ambiguous failure", async () => {
+    const { fetcher } = provider("session.open", pending, 202);
+    fetcher.mockRejectedValueOnce(new TypeError("disconnected"));
+    expect(await open()).not.toBe(0);
+    expect(fetcher).toHaveBeenCalledTimes(3);
+  });
+
+  it("rejects a changed session after a valid pending response", async () => {
+    const { fetcher } = provider("session.open", pending, 202);
+    fetcher.mockResolvedValueOnce(Response.json({ ...fresh, sessionId: key }));
+    expect(await open()).not.toBe(0);
+    expect(fetcher).toHaveBeenCalledTimes(3);
+  });
+
+  it.each(["ready", "preparing"])(
+    "inspects a %s session without issuing a mutation",
+    async (status) => {
+      const { fetcher } = provider("session.get", { ...session, status });
+      expect(await run([...command, "inspect", sessionId])).toBe(0);
+      const [url, options] = fetcher.mock.calls[1]!;
+      expect(String(url)).toBe(
+        "https://api.example/api/v1/sessions/" + sessionId,
+      );
+      expect(options.method).toBe("GET");
+    },
+  );
   it("binds a persistent retention change to the observed revision", async () => {
     const { fetcher } = provider("session.retention", {
       ...session,
