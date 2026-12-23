@@ -341,10 +341,47 @@ export class BorealisApiClient {
     return result;
   }
 
+  private async openSession(
+    operation: Operation,
+    request: PreparedRequest,
+  ): Promise<unknown> {
+    const submitted = { ...request, body: structuredClone(request.body) };
+    const headers = this.headers(submitted);
+    // Borealis can prepare a new configuration for up to 40 minutes. A single
+    // HTTP exchange remains bounded by the ordinary request timeout.
+    const deadline = Date.now() + 45 * 60_000;
+    let sessionId: string | undefined;
+    while (true) {
+      this.options.signal?.throwIfAborted();
+      const { status, value } = await this.sendWithStatus(
+        operation.method,
+        submitted.path,
+        headers,
+        submitted.body,
+      );
+      validateRuntimeResult(operation, submitted, value, status === 202);
+      const current = value as { sessionId: string };
+      if (sessionId && !sameGuid(current.sessionId, sessionId))
+        throw new TypeError(
+          "Borealis changed the session for the original request.",
+        );
+      if (status === 200) return value;
+      if (status !== 202) throw new TypeError("Unexpected session response.");
+      sessionId = current.sessionId;
+      if (Date.now() >= deadline)
+        throw new Error(
+          "Session preparation is still pending. Repeat the original request with the same idempotency key.",
+        );
+      await delay(250, undefined, { signal: this.options.signal });
+    }
+  }
+
   private async invokeCore(
     operation: Operation,
     request: PreparedRequest,
   ): Promise<unknown> {
+    if (!this.options.standalone && operation.operationId === "session.open")
+      return this.openSession(operation, request);
     if (operation.operationId === "sandbox.workspace.export") {
       return await this.exportWorkspace(request);
     }
@@ -1165,6 +1202,17 @@ export class BorealisApiClient {
     body?: unknown,
     timeoutMs = this.options.requestTimeoutMs ?? 30_000,
   ): Promise<unknown> {
+    return (await this.sendWithStatus(method, path, headers, body, timeoutMs))
+      .value;
+  }
+
+  private async sendWithStatus(
+    method: string,
+    path: string,
+    headers: Record<string, string>,
+    body?: unknown,
+    timeoutMs = this.options.requestTimeoutMs ?? 30_000,
+  ): Promise<{ status: number; value: unknown }> {
     const deadline = createRequestDeadline(this.options.signal, timeoutMs);
     try {
       const response = await (this.options.transport ?? fetch)(
@@ -1182,7 +1230,10 @@ export class BorealisApiClient {
           signal: deadline.signal,
         },
       );
-      return await this.readResponse(response, deadline.signal);
+      return {
+        status: response.status,
+        value: await this.readResponse(response, deadline.signal),
+      };
     } finally {
       deadline.dispose();
     }
@@ -1409,6 +1460,7 @@ function validateRuntimeResult(
   operation: Operation,
   request: PreparedRequest,
   value: unknown,
+  preparing = false,
 ): void {
   const machine =
     request.path.match(/\/sandboxes\/([^/]+)\/runtime/)?.[1] ??
@@ -1431,14 +1483,18 @@ function validateRuntimeResult(
     const data = record(item);
     if (operation.operationId.startsWith("session.")) {
       const sessionId = request.path.match(/\/sessions\/([^/]+)/)?.[1];
+      const unused = data.status === "fresh" || data.status === "preparing";
       if (
+        (operation.operationId === "session.open" &&
+          (data.status === "preparing") !== preparing) ||
+        (unused && data.lastActivityAt != null) ||
         !isGuid(data.sessionId) ||
         (sessionId && !sameGuid(data.sessionId, sessionId)) ||
         (operation.method === "POST" &&
           !sameGuid(data.requestId, request.idempotencyKey)) ||
         !Number.isSafeInteger(data.policyRevision) ||
         (data.policyRevision === 0 &&
-          (operation.method === "POST" || data.status === "fresh")) ||
+          (operation.method === "POST" || unused)) ||
         (data.retentionHours != null &&
           (!Number.isSafeInteger(data.retentionHours) ||
             Number(data.retentionHours) < 1 ||
@@ -1454,6 +1510,7 @@ function validateRuntimeResult(
         typeof data.status !== "string" ||
         Number(data.policyRevision) < 0 ||
         ![
+          "preparing",
           "ready",
           "fresh",
           "unavailable",

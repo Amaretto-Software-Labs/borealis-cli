@@ -348,6 +348,11 @@ Set `retentionHours` to an integer from 1 to 87600 or to `null` for
 persistent storage. Use the current `policyRevision` as `expectedRevision`
 when changing the policy. Inspecting a session leaves its deadline unchanged.
 
+`session open` waits while Borealis prepares the requested configuration.
+If you interrupt the command, repeat it with the original body and idempotency
+key to reach the same session. `session inspect` reports `preparing` while
+the session is being set up. It never starts or extends the session.
+
 A `fresh` session has a new filesystem. Initialize it once. A `ready`
 session retains its files across requests. If the service reports
 `unavailable`, `lost`, `expiring`, `expired` or `released`, check the
