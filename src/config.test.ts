@@ -19,6 +19,14 @@ describe("origin validation", () => {
       "openid borealis.billing.write",
     );
   });
+  it("requests delegated Borealis admin operations through product scopes", () => {
+    const scopes =
+      "openid borealis.hosts.manage borealis.service-principals.manage";
+    expect(validateLoginScope(scopes)).toBe(scopes);
+    expect(() => validateLoginScope("openid identity.admin")).toThrow(
+      "not used by the public Borealis CLI",
+    );
+  });
   it("allows HTTPS and loopback HTTP origins", () => {
     expect(validateOrigin("https://api.borealishq.io", "API")).toBe(
       "https://api.borealishq.io",
