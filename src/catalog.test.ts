@@ -85,7 +85,12 @@ describe("public operation catalog", () => {
     ).toHaveLength(11);
     expect(
       operations.filter((operation) => operation.requiresPreflight),
-    ).toHaveLength(14);
+    ).toHaveLength(15);
+    expect(
+      operations.find(
+        (operation) => operation.operationId === "session.retention",
+      ),
+    ).toMatchObject({ risk: "destructive", requiresPreflight: true });
     expect(
       operations
         .filter((operation) => operation.requiresPreflight)

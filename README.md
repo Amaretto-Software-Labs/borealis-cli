@@ -341,12 +341,15 @@ the returned `sessionId` for subsequent operations.
 ```bash
 borealis --profile cloud --json session open --idempotency-key REQUEST_UUID --body "$(cat session.json)"
 borealis --profile cloud --json session inspect SESSION_ID
-borealis --profile cloud --json session retention SESSION_ID --idempotency-key NEW_UUID --body '{"expectedRevision":1,"retentionHours":168}'
+borealis --profile cloud --json session retention SESSION_ID --idempotency-key NEW_UUID --body '{"expectedRevision":1,"retentionHours":168}' --yes
 ```
 
 Set `retentionHours` to an integer from 1 to 87600 or to `null` for
 persistent storage. Use the current `policyRevision` as `expectedRevision`
 when changing the policy. Inspecting a session leaves its deadline unchanged.
+Expiry releases the session and its files. Review the session and proposed
+retention period before confirming. The CLI requests a single-use preflight
+for that change. Pass `--yes` for an approved non-interactive change.
 
 `session open` waits while Borealis prepares the requested configuration.
 If you interrupt the command, repeat it with the original body and idempotency

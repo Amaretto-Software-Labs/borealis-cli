@@ -859,7 +859,7 @@
     "method": "POST",
     "path": "/api/v1/sessions/{sessionId}/retention",
     "scope": "borealis.sandboxes.write",
-    "risk": "write",
+    "risk": "destructive",
     "clientMethod": "SetSessionRetentionAsync",
     "idempotency": "idempotency-key",
     "command": "session retention",
@@ -867,7 +867,7 @@
     "ownership": "organization",
     "retry": "never-after-dispatch",
     "paging": "none",
-    "requiresPreflight": false
+    "requiresPreflight": true
   },
   {
     "operationId": "vm_network_configuration.get",

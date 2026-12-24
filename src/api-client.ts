@@ -393,6 +393,14 @@ export class BorealisApiClient {
     const headers = this.headers(request);
     if (operation.risk === "destructive") {
       const target = targetFromPath(operation, request.path);
+      if (operation.operationId === "session.retention") {
+        const policy = request.body as {
+          expectedRevision: number;
+          retentionHours: number | null;
+        };
+        target.expectedRevision = String(policy.expectedRevision);
+        target.retentionHours = String(policy.retentionHours ?? "persistent");
+      }
       headers["x-borealis-preflight"] = await this.createPreflight(
         headers,
         operation.operationId === "logical_machine.delete"
