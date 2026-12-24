@@ -38,8 +38,12 @@ function provider(operation: string, value: unknown, status = 200) {
     .fn()
     .mockResolvedValueOnce(
       Response.json({ enabled: true, operations: [operation] }),
-    )
-    .mockResolvedValueOnce(Response.json(value, { status }));
+    );
+  if (operation === "session.retention")
+    fetcher.mockResolvedValueOnce(
+      Response.json({ preflightToken: "approved" }),
+    );
+  fetcher.mockResolvedValueOnce(Response.json(value, { status }));
   vi.stubGlobal("fetch", fetcher);
   return {
     fetcher,
@@ -146,25 +150,58 @@ describe("Cloud compute sessions", () => {
       expect(options.method).toBe("GET");
     },
   );
-  it("binds a persistent retention change to the observed revision", async () => {
-    const { fetcher } = provider("session.retention", {
-      ...session,
-      retentionHours: null,
-      expiresAt: null,
-      requestId: key,
-      policyRevision: 2,
-    });
-    expect(await run([...command, "retention", sessionId, ...policy])).toBe(0);
-    const [url, options] = fetcher.mock.calls[1]!;
-    expect(String(url)).toBe(
-      "https://api.example/api/v1/sessions/" + sessionId + "/retention",
+  it("requires consent before requesting a retention change", async () => {
+    const { fetcher } = provider("session.retention", session);
+    expect(await run([...command, "retention", sessionId, ...policy])).not.toBe(
+      0,
     );
-    expect(JSON.parse(options.body)).toEqual({
-      expectedRevision: 1,
-      retentionHours: null,
-    });
-    expect(new Headers(options.headers).get("idempotency-key")).toBe(key);
+    expect(fetcher).not.toHaveBeenCalled();
   });
+  it.each([null, 24])(
+    "binds retention of %s hours to the observed revision",
+    async (hours) => {
+      const { fetcher } = provider("session.retention", {
+        ...session,
+        retentionHours: hours,
+        expiresAt: hours === null ? null : session.expiresAt,
+        requestId: key,
+        policyRevision: 2,
+      });
+      const body = { expectedRevision: 1, retentionHours: hours };
+      expect(
+        await run([
+          ...command,
+          "retention",
+          sessionId,
+          "--yes",
+          "--idempotency-key",
+          key,
+          "--body",
+          JSON.stringify(body),
+        ]),
+      ).toBe(0);
+      expect(fetcher).toHaveBeenCalledTimes(3);
+      const [preflight, approval] = fetcher.mock.calls[1]!;
+      expect(String(preflight)).toBe("https://api.example/api/v1/preflights");
+      expect(JSON.parse(approval.body)).toEqual({
+        operationId: "session.retention",
+        target: {
+          sessionId,
+          expectedRevision: "1",
+          retentionHours: hours === null ? "persistent" : "24",
+        },
+      });
+      const [url, options] = fetcher.mock.calls[2]!;
+      expect(String(url)).toBe(
+        "https://api.example/api/v1/sessions/" + sessionId + "/retention",
+      );
+      expect(JSON.parse(options.body)).toEqual(body);
+      expect(new Headers(options.headers).get("x-borealis-preflight")).toBe(
+        "approved",
+      );
+      expect(new Headers(options.headers).get("idempotency-key")).toBe(key);
+    },
+  );
   it.each([
     { sessionId: key },
     { requestId: sessionId },
@@ -178,9 +215,9 @@ describe("Cloud compute sessions", () => {
     { retentionHours: -1 },
   ])("rejects a mismatched receipt %j", async (override) => {
     provider("session.retention", { ...session, requestId: key, ...override });
-    expect(await run([...command, "retention", sessionId, ...policy])).not.toBe(
-      0,
-    );
+    expect(
+      await run([...command, "retention", sessionId, "--yes", ...policy]),
+    ).not.toBe(0);
   });
   it.each([
     {},
@@ -195,6 +232,7 @@ describe("Cloud compute sessions", () => {
         ...command,
         "retention",
         sessionId,
+        "--yes",
         "--body",
         JSON.stringify(body),
         "--idempotency-key",
